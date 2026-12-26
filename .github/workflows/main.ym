@@ -1,0 +1,26 @@
+name: Build dylib
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          f=$(find . -iname '*.mm' | head -n 1)
+          if [ -z "$f" ]; then echo "::error::Khong thay file .mm"; exit 1; fi
+          mkdir -p build
+          if ! xcrun -sdk iphoneos clang++ -arch arm64 -miphoneos-version-min=14.0 \
+            -dynamiclib -fobjc-arc -std=c++17 -O2 \
+            -install_name @rpath/RainDrops.dylib \
+            -framework Foundation -framework UIKit -framework Metal -framework QuartzCore \
+            "$f" -o build/RainDrops.dylib 2> log.txt; then
+            cat log.txt
+            grep -m5 error log.txt | while read -r l; do echo "::error::$l"; done
+            exit 1
+          fi
+          codesign -f -s - build/RainDrops.dylib
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RainDrops
+          path: build/RainDrops.dylib
